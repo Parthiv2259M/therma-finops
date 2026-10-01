@@ -1,0 +1,41 @@
+#!/bin/bash
+
+echo "Starting Therma-FinOps EC2 Setup..."
+
+sudo yum update -y
+sudo yum install docker -y
+sudo service docker start
+sudo usermod -a -G docker ec2-user
+
+mkdir -p ~/therma-worker/logs
+chmod 777 ~/therma-worker/logs
+cd ~/therma-worker
+
+cat << 'EOF' > run_worker.py
+import os
+import time
+import math
+
+task_id = os.getenv("TASK_ID", "unknown")
+print(f"Cloud container executing Task: {task_id}")
+
+end_time = time.time() + 5
+while time.time() < end_time:
+    math.factorial(10000)
+
+print(f"Task {task_id} completed successfully in cloud.")
+EOF
+
+cat << 'EOF' > Dockerfile
+FROM python:3.9-slim
+WORKDIR /app
+COPY run_worker.py .
+RUN mkdir -p /app/logs
+CMD ["python", "run_worker.py"]
+EOF
+
+sudo docker build -t therma-finops-worker:latest .
+
+echo "=========================================="
+echo "✅ Setup Complete! Worker is ready."
+echo "=========================================="
